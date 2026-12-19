@@ -383,6 +383,8 @@ body{padding-bottom:34px}
 
 .xplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:6px 0 4px}.xplan{display:flex!important;flex-direction:column;align-items:center;gap:2px;width:auto!important;min-height:0!important;padding:10px 8px!important;border-radius:12px!important;border:1.5px solid var(--line)!important;background:var(--bg)!important;color:var(--ink)!important;cursor:pointer;margin:0!important;transition:border-color .2s,transform .15s}.xplan span{font-size:13px;color:var(--mut);font-weight:600}.xplan b{font-size:16px}.xplan.on{border-color:var(--acc)!important;background:color-mix(in srgb,var(--acc) 10%,var(--bg))!important;transform:translateY(-1px)}.xlicbox{max-height:calc(100vh - 40px);overflow:auto}
 
+@media print{html.xunlic body{display:none!important}}
+
 </style>
 <!-- TMA-CONFIG: prices and WhatsApp number. Edit with the License Generator. -->
 <script type="application/json" id="tma-config">{"whatsapp":"+20 01158583608","currency":"EGP","plans":[{"label":"شهر","days":30,"price":300},{"label":"3 شهور","days":90,"price":750},{"label":"سنة","days":365,"price":2500},{"label":"مدى الحياة","days":0,"price":5000}]}</script>
@@ -1392,7 +1394,7 @@ function onDoc(p){const A=window.__app;if(!A||!C.ready||!p.new||!p.new.data||p.n
   if(id.startsWith('emp:')){const eid=id.slice(4),ev=mergeEmpDoc(S,eid,d);if(!ev.length)return;try{A.reapply()}catch(e){}later();A.saveAll();
    ev.forEach(([k,day,v])=>{const n=nameOf(S,eid);if(k==='in')notify(T_('Checked in'),n+' · '+(v.in||''));else if(k==='out')notify(T_('Checked out'),n+' · '+(v.out||''));else notify(T_('New leave request'),n+' · '+v.from+' → '+v.to)})}
  }else{
-  if(id==='shared'){S.team=d.team;S.mgr=d.mgr;S.cfg=d.cfg;S.wd=d.wd||S.wd;S.depts=d.depts||[];S.xcfg=d.xcfg||{};const me=S.emps.find(e=>e.id===C.empId);S.emps=(d.emps||[]).map(e=>e.id===C.empId&&me?{...me,...e}:{...e,evals:{}});try{A.reapply()}catch(e){}later()}
+  if(id==='shared'){S.team=d.team;S.mgr=d.mgr;S.cfg=d.cfg;S.wd=d.wd||S.wd;S.depts=d.depts||[];S.xcfg=d.xcfg||{};const me=S.emps.find(e=>e.id===C.empId);S.emps=(d.emps||[]).map(e=>e.id===C.empId&&me?{...me,...e}:{...e,evals:{}});try{A.reapply()}catch(e){}later();try{window.__licGate&&window.__licGate()}catch(e){}}
   else if(id==='pub:'+C.empId){const before=new Map((S.lvreq||[]).map(r=>[r.id,r.st]));applyPub(S,C.empId,d,null);
    (S.lvreq||[]).forEach(r=>{const b=before.get(r.id);if(b&&b!==r.st&&(r.st==='ok'||r.st==='no'))notify(r.st==='ok'?T_('Leave request approved'):T_('Leave request declined'),r.from+' → '+r.to)});
    try{A.reapply()}catch(e){}later()}}}
@@ -1457,6 +1459,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script>
 /* Arabic interface strings (KPI / competency definitions stay as the department wrote them) */
 window.__AR={
+"Exporting, printing and downloading data work only in the purchased version.":"التصدير والطباعة وتنزيل البيانات بيشتغلوا في النسخة المدفوعة بس.","Exporting data works only in the purchased version.":"تصدير البيانات بيشتغل في النسخة المدفوعة بس.","Exporting data works only in the purchased version. Ask your manager to activate the app.":"تصدير البيانات بيشتغل في النسخة المدفوعة بس. اطلب من مديرك يفعّل البرنامج.",
 "Home":"الرئيسية","Attendance":"الحضور","Daily tasks":"المهام اليومية","Monthly appraisal":"التقييم الشهري","Email":"البريد",
 "Mechanical Design Team Appraisal":"تقييم فريق التصميم الميكانيكي","Mechanical Design Team":"فريق التصميم الميكانيكي",
 "Monthly appraisal · Performance = KPIs 70% + Competencies (KBIs) 30% — per the department BSC pack":"التقييم الشهري · الأداء = مؤشرات الأداء 70% + الجدارات 30% — حسب ملف BSC للقسم",
@@ -2149,14 +2152,14 @@ function licBadge(s){let b=$('#xLicB');
 function licGateShow(s,closable){let g=$('#xLic');if(g)g.remove();g=document.createElement('div');g.id='xLic';g.className='xlic';
  const emp=ROLE!=='mgr';const ttl=s.st==='expired'?t('Your license has ended'):s.st==='ended'?t('Your free trial has ended'):t('Activate Team Management App');
  const body=emp?t('This copy of the app needs to be activated. Ask your manager to enter the license key.'):
-  (s.st==='trial'?t('You are using the free trial.')+' '+s.left+' '+t(s.left===1?'day left':'days left')+'. ':s.st==='expired'?t('Renew to keep using the app.')+' ':t('Your data is safe on this computer. Enter an activation code to keep using the app.')+' ')+
+  (s.st==='trial'?t('You are using the free trial.')+' '+s.left+' '+t(s.left===1?'day left':'days left')+'. '+t('Exporting, printing and downloading data work only in the purchased version.')+' ':s.st==='expired'?t('Renew to keep using the app.')+' ':t('Your data is safe on this computer. Enter an activation code to keep using the app.')+' ')+
   t('To buy an activation code, contact')+' <b class="xnotr">'+SELLER+'</b>'+(WHATSAPP?' '+t('on WhatsApp')+': <b class="xnotr" dir="ltr">'+esc(WHATSAPP)+'</b>':'')+'.';
  g.innerHTML=`<div class="xlicbox"><div class="xlicic">🔑</div><h2>${ttl}</h2><p>${body}</p>${emp||!PLANS.length?'':`<label>${t('Choose your plan')}</label><div class="xplans">${PLANS.map((p,i)=>`<button type="button" class="xplan${i===PLAN?' on':''}" data-plan="${i}"><span class="xnotr" dir="auto">${esc(p.label)}</span><b class="xnotr">${Number(p.price).toLocaleString('en')} ${esc(CUR)}</b></button>`).join('')}</div>`}${emp||!WHATSAPP?'':`<a class="xwa" id="xWa" target="_blank" rel="noopener" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>${t('Buy on WhatsApp')}</a>`}${emp?'':`<label>${t(ONL?'Your team ID':'Your device ID')}</label><div class="xdev"><code class="xnotr" id="xDevId" dir="ltr">${devId()}</code><button type="button" id="xDevCp">${t('Copy')}</button></div><p class="xsm">${t(ONL?'Send this team ID when you buy. Your activation code works for your whole team, on every device.':'Send this device ID when you buy. Your activation code works only on this device and this browser.')}</p><form id="xLicF"><label>${t('Activation code')}<textarea id="xLicK" rows="3" spellcheck="false" placeholder="TMA1-…" dir="ltr"></textarea></label><div class="xerr" id="xLicE"></div><button class="pri" type="submit">${t('Activate')}</button></form><p class="xsm">${t(ONL?'Your team data stays as it is. Activating does not change or delete it.':'Your data stays in this browser. Activating does not change or delete it.')}</p>`}
- <div class="xact">${closable?`<button type="button" id="xLicX">${t('Continue trial')}</button>`:''}${emp||closable?'':`<button type="button" id="xLicBk">${t('Export backup')}</button>`}<button type="button" id="xLicOut">${t('Sign out')}</button></div></div>`;
+ <div class="xact">${closable?`<button type="button" id="xLicX">${t('Continue trial')}</button>`:''}<button type="button" id="xLicOut">${t('Sign out')}</button></div></div>`;
  document.body.append(g);
  const f=$('#xLicF');if(f)f.onsubmit=async e=>{e.preventDefault();const v=await licVerify($('#xLicK').value);
   if(!v){$('#xLicE').textContent=t('That activation code is not valid for this device.');return}if(v.x&&licTodayS()>v.x){$('#xLicE').textContent=t('That activation code has ended.');return}
-  const S=X().S;S.xcfg=S.xcfg||{};S.xcfg.lic=v.key;try{localStorage.setItem(lsK(),v.key)}catch(x){}save2();g.remove();LIC={st:'ok',lic:v};licBadge(LIC);toast(t('Activated. Licensed to')+' '+v.n,'ok')};
+  const S=X().S;S.xcfg=S.xcfg||{};S.xcfg.lic=v.key;try{localStorage.setItem(lsK(),v.key)}catch(x){}save2();g.remove();LIC={st:'ok',lic:v};licBadge(LIC);document.documentElement.classList.remove('xunlic');toast(t('Activated. Licensed to')+' '+v.n,'ok')};
  const x=$('#xLicX');if(x)x.onclick=()=>g.remove();
  const waUp=()=>{const a=$('#xWa');if(!a)return;const p=PLANS[PLAN];a.href='https://wa.me/'+WHATSAPP.replace(/\D/g,'')+'?text='+encodeURIComponent('عايز أشتري كود تفعيل لبرنامج Team Management App'+(p?'\nالمدة: '+p.label+' — '+p.price+' '+CUR:'')+'\nDevice ID: '+devId())};waUp();
  g.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{PLAN=+b.dataset.plan;g.querySelectorAll('[data-plan]').forEach(z=>z.classList.toggle('on',z===b));waUp()});
@@ -2164,8 +2167,15 @@ function licGateShow(s,closable){let g=$('#xLic');if(g)g.remove();g=document.cre
  const bk=$('#xLicBk');if(bk)bk.onclick=()=>L().exportBackup();
  $('#xLicOut').onclick=()=>{const so=$('#soBtn');if(so)so.click();else location.reload()};
  setTimeout(()=>{const k=$('#xLicK');if(k)k.focus()},80)}
-window.__licGate=async function(){try{const s=await licState();LIC=s;licBadge(s);if(s.st==='ended'||s.st==='expired')licGateShow(s,false)}catch(e){console.error(e)}};
+window.__licGate=async function(){try{const s=await licState();LIC=s;licBadge(s);document.documentElement.classList.toggle('xunlic',s.st!=='ok');if(s.st==='ok'){const g=$('#xLic');if(g)g.remove()}if(s.st==='ended'||s.st==='expired')licGateShow(s,false)}catch(e){console.error(e)}};
 window.__licInfo=()=>LIC;
+const EXP_SEL='#xls,#xls2,#copy,#bkExp,[data-xa="backup"],#rpP,#rpD,#xArP,#xArD,[data-arch="dl"],#mFile,#mCopy';
+function expBlocked(){return !(LIC&&LIC.st==='ok')}
+function expGate(){if(ROLE==='mgr'){toast(t('Exporting data works only in the purchased version.'),'warn');licGateShow(LIC&&LIC.st==='trial'?LIC:(LIC||{st:'ended'}),!!(LIC&&LIC.st==='trial'))}else toast(t('Exporting data works only in the purchased version. Ask your manager to activate the app.'),'warn')}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest(EXP_SEL);if(!b||!expBlocked())return;ev.preventDefault();ev.stopImmediatePropagation();expGate()},true);
+document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&/^[ps]$/i.test(ev.key)&&expBlocked()){ev.preventDefault();ev.stopImmediatePropagation();expGate()}},true);
+window.addEventListener('beforeprint',()=>{if(expBlocked())document.documentElement.classList.add('xunlic')});
+document.documentElement.classList.add('xunlic');
 function licSection(){const s=LIC||{};if(s.st==='ok'){const v=s.lic;return`<h3>🔑 ${t('License')}</h3><p>${t('Licensed to')} <b class="xnotr">${esc(v.n)}</b>${v.e?' · <span class="xnotr" dir="ltr">'+esc(v.e)+'</span>':''}<br>${v.x?t('Valid until')+' '+esc(v.x):t('Lifetime license')}<br>${t(ONL?'Team ID':'Device ID')}: <code class="xnotr" dir="ltr">${devId()}</code></p>`}
  return`<h3>🔑 ${t('License')}</h3><p>${s.st==='trial'?t('Free trial')+' · '+s.left+' '+t(s.left===1?'day left':'days left'):t('Not activated')}</p><p>${t(ONL?'Team ID':'Device ID')}: <code class="xnotr" dir="ltr">${devId()}</code></p><div class="bar"><button id="xLicOpen">${t('Enter activation code')}</button></div>`}
 function boot(){loginTools();watchTr();trAll()}
