@@ -226,7 +226,7 @@ function blockBtn(target,kind,blocked,label){
  if(blocked)return`<span class="small">محظور مع الفريق</span>`;
  return`<button class="btn sm red" data-block="${esc(target)}" data-kind="${kind}">${label||'بلوك'}</button>`}
 
-function delBtn(email,noAcct){return noAcct?'':`<button class="btn sm red" data-del="${esc(email)}" title="حذف الحساب">🗑 حذف</button>`}
+function delBtn(email,noAcct,isMgr){if(noAcct&&!isMgr)return'';return`<button class="btn sm red" data-del="${esc(email)}" title="${noAcct?'حذف الفريق':'حذف الحساب'}">🗑 ${noAcct?'حذف الفريق':'حذف'}</button>`}
 const noAcctTag='<span class="badge b-n">ملوش حساب دخول</span>';
 function rTeams(q){const rows=D.teams.filter(t=>match(q,t.name,t.id,t.owner_email,...t.members.map(m=>m.email),...t.members.map(m=>m.name)));
  if(!rows.length)return'<div class="empty">مفيش فرق</div>';
@@ -240,7 +240,7 @@ function rTeams(q){const rows=D.teams.filter(t=>match(q,t.name,t.id,t.owner_emai
   (open?`<tr class="sub"><td colspan="7"><table><thead><tr><th>الإيميل</th><th>الاسم</th><th>أول دخول</th><th>آخر دخول</th><th>الزيارات</th><th></th></tr></thead><tbody>${
    t.members.map(m=>`<tr><td class="ltr">${esc(m.email)}</td><td>${esc(m.name)}</td><td>${(fTime(m.first_at))}</td>
    <td>${m.last_at?`<span class="dot ${isOn(m.last_at)?'on':''}"></span>${esc(ago(m.last_at))}`:'<span class="small">لسه مادخلش</span>'}</td><td>${m.visits}</td>
-   <td style="white-space:nowrap">${m.noAcct?noAcctTag+' ':''}${m.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${blockBtn(m.email,'email',m.blocked||t.blocked)} ${delBtn(m.email,m.noAcct)}</td></tr>`).join('')}</tbody></table></td></tr>`:'')}).join('')+'</tbody></table>'}
+   <td style="white-space:nowrap">${m.noAcct?noAcctTag+' ':''}${m.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${blockBtn(m.email,'email',m.blocked||t.blocked)} ${delBtn(m.email,m.noAcct,m.role==='mgr')}</td></tr>`).join('')}</tbody></table></td></tr>`:'')}).join('')+'</tbody></table>'}
 
 function rUsers(q){const rows=D.people.filter(p=>match(q,p.email,p.name,p.team&&p.team.name,p.team&&p.team.id));
  if(!rows.length)return'<div class="empty">مفيش مستخدمين</div>';
@@ -251,7 +251,7 @@ function rUsers(q){const rows=D.people.filter(p=>match(q,p.email,p.name,p.team&&
   <td>${p.team?stBadge(p.team.status):'—'}</td>
   <td>${p.last_at?`<span class="dot ${isOn(p.last_at)?'on':''}"></span>${esc(ago(p.last_at))}<div class="small">${(fTime(p.last_at))}</div>`:'<span class="small">لسه مادخلش</span>'+(p.acct?'<div class="small">الحساب اتعمل '+fDate(p.acct.created_at)+'</div>':'')}</td>
   <td>${(fTime(p.first_at))}</td><td>${p.visits}</td><td class="small">${esc(device(p.ua))}</td>
-  <td style="white-space:nowrap">${p.noAcct?noAcctTag+' ':''}${p.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${p.owner?'':blockBtn(p.email,'email',p.blocked)+' '+delBtn(p.email,p.noAcct)}</td></tr>`).join('')+'</tbody></table>'}
+  <td style="white-space:nowrap">${p.noAcct?noAcctTag+' ':''}${p.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${p.owner?'':blockBtn(p.email,'email',p.blocked)+' '+delBtn(p.email,p.noAcct,p.role==='mgr')}</td></tr>`).join('')+'</tbody></table>'}
 
 function rLog(q){const rows=(D.logins||[]).filter(l=>{const t=D.teamById.get(l.team_id);return match(q,l.email,l.team_id,t&&t.name)});
  if(!rows.length)return'<div class="empty">مفيش دخول متسجل لسه. أي حد هيفتح البرنامج من دلوقتي هيظهر هنا.</div>';
@@ -286,11 +286,12 @@ async function unblock(target){
 function delAccount(email){
  const mine=D.teams.filter(t=>t.members.some(m=>m.email===email&&m.role==='mgr'));
  const emp=D.teams.filter(t=>t.members.some(m=>m.email===email&&m.role==='emp'));
+ const gone=D.hasAccts&&!(D.accounts||[]).some(a=>a.email===email);
  const w=document.createElement('div');w.className='mdl';
- w.innerHTML=`<div class="card" role="dialog" aria-modal="true"><h2>🗑 حذف الحساب</h2>
+ w.innerHTML=`<div class="card" role="dialog" aria-modal="true"><h2>🗑 ${gone?'حذف الفريق':'حذف الحساب'}</h2>
   <p><b class="ltr">${esc(email)}</b></p>
-  <p class="muted">حساب الدخول ده هيتمسح نهائي، ومش هيقدر يدخل بيه تاني. نفس الإيميل يقدر يتسجل من الأول بعد كده.</p>
-  ${mine.length?`<label class="chk"><input type="checkbox" id="dTeam"><span>امسح كمان ${mine.length>1?'الفرق اللي هو مديرها':'فريق <b>'+esc(mine[0].name)+'</b>'} بكل بياناته: الموظفين والتاسكات والحضور والتقييمات (${mine.reduce((n,t)=>n+t.members.length,0)} عضو). ده مش بيرجع.</span></label>
+  <p class="muted">${gone?'حساب الدخول ده اتمسح قبل كده. اللي فاضل هو الفريق اللي كان مديره وبياناته.':'حساب الدخول ده هيتمسح نهائي، ومش هيقدر يدخل بيه تاني. نفس الإيميل يقدر يتسجل من الأول بعد كده.'}</p>
+  ${mine.length?`<label class="chk"><input type="checkbox" id="dTeam"><span>امسح ${gone?"":"كمان "}${mine.length>1?'الفرق اللي هو مديرها':'فريق <b>'+esc(mine[0].name)+'</b>'} بكل بياناته: الموظفين والتاسكات والحضور والتقييمات (${mine.reduce((n,t)=>n+t.members.length,0)} عضو). ده مش بيرجع.</span></label>
    <p class="small" id="dKeep">لو مختارتش ده، الفريق وبياناته هيفضلوا. ولو نفس الإيميل اتسجل تاني، هيرجعله الفريق بتاعه.</p>`:''}
   ${emp.length?`<p class="small">هيفضل اسمه في قائمة موظفين فريق <b>${esc(emp[0].name)}</b> لحد ما المدير يشيله من البرنامج.</p>`:''}
   <div class="row"><button class="btn red" id="dGo">احذف نهائي</button><button class="btn" id="dNo">إلغاء</button></div>
@@ -298,7 +299,8 @@ function delAccount(email){
  document.body.append(w);
  const close=()=>w.remove();
  w.addEventListener('click',e=>{if(e.target===w)close()});$('dNo').onclick=close;
- const ck=$('dTeam');if(ck)ck.onchange=()=>{$('dGo').textContent=ck.checked?'احذف الحساب والفريق نهائي':'احذف نهائي';$('dKeep').hidden=ck.checked};
+ const ck=$('dTeam');if(ck&&gone){ck.checked=true;ck.disabled=true;$('dKeep').hidden=true;$('dGo').textContent='احذف الفريق نهائي'}
+ if(ck)ck.onchange=()=>{$('dGo').textContent=ck.checked?'احذف الحساب والفريق نهائي':'احذف نهائي';$('dKeep').hidden=ck.checked};
  $('dGo').onclick=async()=>{const b=$('dGo');b.disabled=true;$('dErr').textContent='';
   const {data,error}=await sb.rpc('tma_admin_delete',{email,with_team:!!(ck&&ck.checked)});
   if(error){b.disabled=false;$('dErr').textContent=/function|schema cache|not find/i.test(error.message)?'شغّل ملف supabase-setup.sql الجديد في Supabase الأول.':error.message;return}
