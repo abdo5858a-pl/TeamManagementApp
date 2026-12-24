@@ -113,6 +113,7 @@ tr:last-child td{border-bottom:0}
       • "أونلاين دلوقتي" يعني البرنامج مفتوح عنده في آخر 6 دقايق.<br>
       • البلوك بيقفل الحساب على طول: لو البرنامج مفتوح عنده بيتقفل خلال 5 دقايق، ومش هيقدر يدخل تاني لحد ما تفك البلوك. بياناته مش بتتمسح.<br>
       • بلوك الفريق بيقفل المدير وكل الموظفين بتوعه مرة واحدة.<br>
+      • اللي اشترى البرنامج (واشتراكه لسه شغال) مينفعش يتحذف هو ولا فريقه، بس ينفع تعمله بلوك. موظفينه ينفع يتحذفوا.<br>
       • الحذف بيمسح حساب الدخول نهائي، ونفس الإيميل يقدر يتسجل تاني من الأول. لو عايز تمنع حد يرجع، اعمله بلوك بدل الحذف أو مع الحذف.
     </p>
   </div>
@@ -226,7 +227,7 @@ function blockBtn(target,kind,blocked,label){
  if(blocked)return`<span class="small">محظور مع الفريق</span>`;
  return`<button class="btn sm red" data-block="${esc(target)}" data-kind="${kind}">${label||'بلوك'}</button>`}
 
-function delBtn(email,noAcct,isMgr){if(noAcct&&!isMgr)return'';return`<button class="btn sm red" data-del="${esc(email)}" title="${noAcct?'حذف الفريق':'حذف الحساب'}">🗑 ${noAcct?'حذف الفريق':'حذف'}</button>`}
+function delBtn(email,noAcct,isMgr,paid){if(isMgr&&paid)return'<span class="badge b-ok" title="اشترى البرنامج، فمينفعش يتحذف">🔒 مشترك</span>';if(noAcct&&!isMgr)return'';return`<button class="btn sm red" data-del="${esc(email)}" title="${noAcct?'حذف الفريق':'حذف الحساب'}">🗑 ${noAcct?'حذف الفريق':'حذف'}</button>`}
 const noAcctTag='<span class="badge b-n">ملوش حساب دخول</span>';
 function rTeams(q){const rows=D.teams.filter(t=>match(q,t.name,t.id,t.owner_email,...t.members.map(m=>m.email),...t.members.map(m=>m.name)));
  if(!rows.length)return'<div class="empty">مفيش فرق</div>';
@@ -240,7 +241,7 @@ function rTeams(q){const rows=D.teams.filter(t=>match(q,t.name,t.id,t.owner_emai
   (open?`<tr class="sub"><td colspan="7"><table><thead><tr><th>الإيميل</th><th>الاسم</th><th>أول دخول</th><th>آخر دخول</th><th>الزيارات</th><th></th></tr></thead><tbody>${
    t.members.map(m=>`<tr><td class="ltr">${esc(m.email)}</td><td>${esc(m.name)}</td><td>${(fTime(m.first_at))}</td>
    <td>${m.last_at?`<span class="dot ${isOn(m.last_at)?'on':''}"></span>${esc(ago(m.last_at))}`:'<span class="small">لسه مادخلش</span>'}</td><td>${m.visits}</td>
-   <td style="white-space:nowrap">${m.noAcct?noAcctTag+' ':''}${m.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${blockBtn(m.email,'email',m.blocked||t.blocked)} ${delBtn(m.email,m.noAcct,m.role==='mgr')}</td></tr>`).join('')}</tbody></table></td></tr>`:'')}).join('')+'</tbody></table>'}
+   <td style="white-space:nowrap">${m.noAcct?noAcctTag+' ':''}${m.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${blockBtn(m.email,'email',m.blocked||t.blocked)} ${delBtn(m.email,m.noAcct,m.role==='mgr',t.status.st==='ok')}</td></tr>`).join('')}</tbody></table></td></tr>`:'')}).join('')+'</tbody></table>'}
 
 function rUsers(q){const rows=D.people.filter(p=>match(q,p.email,p.name,p.team&&p.team.name,p.team&&p.team.id));
  if(!rows.length)return'<div class="empty">مفيش مستخدمين</div>';
@@ -251,7 +252,7 @@ function rUsers(q){const rows=D.people.filter(p=>match(q,p.email,p.name,p.team&&
   <td>${p.team?stBadge(p.team.status):'—'}</td>
   <td>${p.last_at?`<span class="dot ${isOn(p.last_at)?'on':''}"></span>${esc(ago(p.last_at))}<div class="small">${(fTime(p.last_at))}</div>`:'<span class="small">لسه مادخلش</span>'+(p.acct?'<div class="small">الحساب اتعمل '+fDate(p.acct.created_at)+'</div>':'')}</td>
   <td>${(fTime(p.first_at))}</td><td>${p.visits}</td><td class="small">${esc(device(p.ua))}</td>
-  <td style="white-space:nowrap">${p.noAcct?noAcctTag+' ':''}${p.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${p.owner?'':blockBtn(p.email,'email',p.blocked)+' '+delBtn(p.email,p.noAcct,p.role==='mgr')}</td></tr>`).join('')+'</tbody></table>'}
+  <td style="white-space:nowrap">${p.noAcct?noAcctTag+' ':''}${p.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${p.owner?'':blockBtn(p.email,'email',p.blocked)+' '+delBtn(p.email,p.noAcct,p.role==='mgr',!!(p.team&&p.team.status.st==='ok'))}</td></tr>`).join('')+'</tbody></table>'}
 
 function rLog(q){const rows=(D.logins||[]).filter(l=>{const t=D.teamById.get(l.team_id);return match(q,l.email,l.team_id,t&&t.name)});
  if(!rows.length)return'<div class="empty">مفيش دخول متسجل لسه. أي حد هيفتح البرنامج من دلوقتي هيظهر هنا.</div>';
@@ -285,6 +286,7 @@ async function unblock(target){
 
 function delAccount(email){
  const mine=D.teams.filter(t=>t.members.some(m=>m.email===email&&m.role==='mgr'));
+ if(mine.some(t=>t.status.st==='ok')){alert('الحساب ده اشترى البرنامج، فمينفعش يتحذف. لو محتاج توقفه، اعمله بلوك.');return}
  const emp=D.teams.filter(t=>t.members.some(m=>m.email===email&&m.role==='emp'));
  const gone=D.hasAccts&&!(D.accounts||[]).some(a=>a.email===email);
  const w=document.createElement('div');w.className='mdl';
