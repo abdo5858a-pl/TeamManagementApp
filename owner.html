@@ -57,6 +57,13 @@ tr:last-child td{border-bottom:0}
 .small{font-size:12px;color:var(--m)}
 .code{background:#0f1120;border:1px solid var(--b);border-radius:10px;padding:12px;font-family:ui-monospace,Consolas,monospace;font-size:13px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all;margin:12px 0}
 .note{margin-top:14px;font-size:12.5px;color:var(--m);line-height:1.7}
+.mdl{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.mdl .card{max-width:480px;width:100%}
+.mdl h2{margin:0 0 10px;font-size:19px}
+.mdl p{line-height:1.7;margin:8px 0}
+.mdl .chk{display:flex;gap:10px;align-items:flex-start;background:var(--rb);border:1px solid #6b2a2a;border-radius:10px;padding:12px;margin:12px 0;font-weight:400;cursor:pointer}
+.mdl .chk input{margin-top:4px}
+.mdl .row{display:flex;gap:8px;justify-content:flex-start;margin-top:16px;flex-wrap:wrap}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#22253b;border:1px solid var(--b);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 </style>
@@ -105,7 +112,8 @@ tr:last-child td{border-bottom:0}
     <p class="note">
       • "أونلاين دلوقتي" يعني البرنامج مفتوح عنده في آخر 6 دقايق.<br>
       • البلوك بيقفل الحساب على طول: لو البرنامج مفتوح عنده بيتقفل خلال 5 دقايق، ومش هيقدر يدخل تاني لحد ما تفك البلوك. بياناته مش بتتمسح.<br>
-      • بلوك الفريق بيقفل المدير وكل الموظفين بتوعه مرة واحدة.
+      • بلوك الفريق بيقفل المدير وكل الموظفين بتوعه مرة واحدة.<br>
+      • الحذف بيمسح حساب الدخول نهائي، ونفس الإيميل يقدر يتسجل تاني من الأول. لو عايز تمنع حد يرجع، اعمله بلوك بدل الحذف أو مع الحذف.
     </p>
   </div>
 </div>
@@ -187,19 +195,22 @@ async function load(quiet){
  D=data;
  const blocks=new Map((D.blocks||[]).map(b=>[b.target,b]));
  const uMap=new Map((D.users||[]).map(u=>[u.email,u]));
+ const accts=new Map((D.accounts||[]).map(a=>[a.email,a]));D.hasAccts=Array.isArray(D.accounts);
  const lastUa=new Map();(D.logins||[]).forEach(l=>{if(!lastUa.has(l.email))lastUa.set(l.email,l.ua)});
  for(const t of D.teams){t.status=await teamStatus(t);t.blocked=blocks.get(t.id)||null;
   const names=new Map((t.emps||[]).map(e=>[e.id,e.name]));
-  t.members.forEach(m=>{m.name=m.role==='mgr'?'المدير':(names.get(m.emp_id)||'');const u=uMap.get(m.email)||{};m.first_at=u.first_at;m.last_at=u.last_at;m.visits=u.visits||0;m.blocked=blocks.get(m.email)||null});
+  t.members.forEach(m=>{m.name=m.role==='mgr'?'المدير':(names.get(m.emp_id)||'');const u=uMap.get(m.email)||{};m.first_at=u.first_at;m.last_at=u.last_at;m.visits=u.visits||0;m.blocked=blocks.get(m.email)||null;m.noAcct=D.hasAccts&&!accts.has(m.email)});
   t.members.sort((a,b)=>(b.role==='mgr')-(a.role==='mgr')||String(b.last_at||'').localeCompare(String(a.last_at||'')));
   t.last_at=t.members.map(m=>m.last_at).filter(Boolean).sort().pop()||null}
  // every person: team members plus anyone who signed in
  const people=new Map();
  D.teams.forEach(t=>t.members.forEach(m=>{if(!people.has(m.email)||m.role==='mgr')people.set(m.email,{email:m.email,team:t,role:m.role,name:m.name})}));
  (D.users||[]).forEach(u=>{if(!people.has(u.email))people.set(u.email,{email:u.email,team:null,role:null,name:''})});
+ accts.forEach((a,e)=>{if(!people.has(e))people.set(e,{email:e,team:null,role:null,name:''})});
  D.people=[...people.values()].map(p=>{const u=uMap.get(p.email)||{};return{...p,first_at:u.first_at,last_at:u.last_at,visits:u.visits||0,ua:lastUa.get(p.email),
-  blocked:blocks.get(p.email)||(p.team&&p.team.blocked)||null,owner:(D.admins||[]).includes(p.email)}})
-  .sort((a,b)=>String(b.last_at||'').localeCompare(String(a.last_at||'')));
+  blocked:blocks.get(p.email)||(p.team&&p.team.blocked)||null,owner:(D.admins||[]).includes(p.email),
+  acct:accts.get(p.email)||null,noAcct:D.hasAccts&&!accts.has(p.email)}})
+  .sort((a,b)=>String(b.last_at||(b.acct&&b.acct.created_at)||'').localeCompare(String(a.last_at||(a.acct&&a.acct.created_at)||'')));
  D.teamById=new Map(D.teams.map(t=>[t.id,t]));
  $('upd').textContent='آخر تحديث '+tf.format(new Date());
  render()}
@@ -215,6 +226,8 @@ function blockBtn(target,kind,blocked,label){
  if(blocked)return`<span class="small">محظور مع الفريق</span>`;
  return`<button class="btn sm red" data-block="${esc(target)}" data-kind="${kind}">${label||'بلوك'}</button>`}
 
+function delBtn(email,noAcct){return noAcct?'':`<button class="btn sm red" data-del="${esc(email)}" title="حذف الحساب">🗑 حذف</button>`}
+const noAcctTag='<span class="badge b-n">ملوش حساب دخول</span>';
 function rTeams(q){const rows=D.teams.filter(t=>match(q,t.name,t.id,t.owner_email,...t.members.map(m=>m.email),...t.members.map(m=>m.name)));
  if(!rows.length)return'<div class="empty">مفيش فرق</div>';
  return`<table><thead><tr><th>الفريق</th><th>المدير</th><th>الاشتراك</th><th>الأعضاء</th><th>آخر دخول</th><th>اتعمل</th><th></th></tr></thead><tbody>`+
@@ -227,7 +240,7 @@ function rTeams(q){const rows=D.teams.filter(t=>match(q,t.name,t.id,t.owner_emai
   (open?`<tr class="sub"><td colspan="7"><table><thead><tr><th>الإيميل</th><th>الاسم</th><th>أول دخول</th><th>آخر دخول</th><th>الزيارات</th><th></th></tr></thead><tbody>${
    t.members.map(m=>`<tr><td class="ltr">${esc(m.email)}</td><td>${esc(m.name)}</td><td>${(fTime(m.first_at))}</td>
    <td>${m.last_at?`<span class="dot ${isOn(m.last_at)?'on':''}"></span>${esc(ago(m.last_at))}`:'<span class="small">لسه مادخلش</span>'}</td><td>${m.visits}</td>
-   <td>${m.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${blockBtn(m.email,'email',m.blocked||t.blocked)}</td></tr>`).join('')}</tbody></table></td></tr>`:'')}).join('')+'</tbody></table>'}
+   <td style="white-space:nowrap">${m.noAcct?noAcctTag+' ':''}${m.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${blockBtn(m.email,'email',m.blocked||t.blocked)} ${delBtn(m.email,m.noAcct)}</td></tr>`).join('')}</tbody></table></td></tr>`:'')}).join('')+'</tbody></table>'}
 
 function rUsers(q){const rows=D.people.filter(p=>match(q,p.email,p.name,p.team&&p.team.name,p.team&&p.team.id));
  if(!rows.length)return'<div class="empty">مفيش مستخدمين</div>';
@@ -236,9 +249,9 @@ function rUsers(q){const rows=D.people.filter(p=>match(q,p.email,p.name,p.team&&
   <td>${p.team?esc(p.team.name)+'<div class="mono">'+esc(p.team.id)+'</div>':'<span class="small">ملوش فريق</span>'}</td>
   <td>${p.role==='mgr'?'مدير':p.role==='emp'?'موظف'+(p.name?' · '+esc(p.name):''):p.owner?'صاحب التطبيق':'—'}</td>
   <td>${p.team?stBadge(p.team.status):'—'}</td>
-  <td>${p.last_at?`<span class="dot ${isOn(p.last_at)?'on':''}"></span>${esc(ago(p.last_at))}<div class="small">${(fTime(p.last_at))}</div>`:'<span class="small">لسه مادخلش</span>'}</td>
+  <td>${p.last_at?`<span class="dot ${isOn(p.last_at)?'on':''}"></span>${esc(ago(p.last_at))}<div class="small">${(fTime(p.last_at))}</div>`:'<span class="small">لسه مادخلش</span>'+(p.acct?'<div class="small">الحساب اتعمل '+fDate(p.acct.created_at)+'</div>':'')}</td>
   <td>${(fTime(p.first_at))}</td><td>${p.visits}</td><td class="small">${esc(device(p.ua))}</td>
-  <td style="white-space:nowrap">${p.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${p.owner?'':blockBtn(p.email,'email',p.blocked)}</td></tr>`).join('')+'</tbody></table>'}
+  <td style="white-space:nowrap">${p.noAcct?noAcctTag+' ':''}${p.blocked?'<span class="badge b-blk">⛔ محظور</span> ':''}${p.owner?'':blockBtn(p.email,'email',p.blocked)+' '+delBtn(p.email,p.noAcct)}</td></tr>`).join('')+'</tbody></table>'}
 
 function rLog(q){const rows=(D.logins||[]).filter(l=>{const t=D.teamById.get(l.team_id);return match(q,l.email,l.team_id,t&&t.name)});
  if(!rows.length)return'<div class="empty">مفيش دخول متسجل لسه. أي حد هيفتح البرنامج من دلوقتي هيظهر هنا.</div>';
@@ -270,11 +283,34 @@ async function unblock(target){
  const {error}=await sb.rpc('tma_admin_unblock',{target});
  if(error){alert(error.message);return}toast('✔ البلوك اتشال');load(true)}
 
+function delAccount(email){
+ const mine=D.teams.filter(t=>t.members.some(m=>m.email===email&&m.role==='mgr'));
+ const emp=D.teams.filter(t=>t.members.some(m=>m.email===email&&m.role==='emp'));
+ const w=document.createElement('div');w.className='mdl';
+ w.innerHTML=`<div class="card" role="dialog" aria-modal="true"><h2>🗑 حذف الحساب</h2>
+  <p><b class="ltr">${esc(email)}</b></p>
+  <p class="muted">حساب الدخول ده هيتمسح نهائي، ومش هيقدر يدخل بيه تاني. نفس الإيميل يقدر يتسجل من الأول بعد كده.</p>
+  ${mine.length?`<label class="chk"><input type="checkbox" id="dTeam"><span>امسح كمان ${mine.length>1?'الفرق اللي هو مديرها':'فريق <b>'+esc(mine[0].name)+'</b>'} بكل بياناته: الموظفين والتاسكات والحضور والتقييمات (${mine.reduce((n,t)=>n+t.members.length,0)} عضو). ده مش بيرجع.</span></label>
+   <p class="small" id="dKeep">لو مختارتش ده، الفريق وبياناته هيفضلوا. ولو نفس الإيميل اتسجل تاني، هيرجعله الفريق بتاعه.</p>`:''}
+  ${emp.length?`<p class="small">هيفضل اسمه في قائمة موظفين فريق <b>${esc(emp[0].name)}</b> لحد ما المدير يشيله من البرنامج.</p>`:''}
+  <div class="row"><button class="btn red" id="dGo">احذف نهائي</button><button class="btn" id="dNo">إلغاء</button></div>
+  <div class="err" id="dErr"></div></div>`;
+ document.body.append(w);
+ const close=()=>w.remove();
+ w.addEventListener('click',e=>{if(e.target===w)close()});$('dNo').onclick=close;
+ const ck=$('dTeam');if(ck)ck.onchange=()=>{$('dGo').textContent=ck.checked?'احذف الحساب والفريق نهائي':'احذف نهائي';$('dKeep').hidden=ck.checked};
+ $('dGo').onclick=async()=>{const b=$('dGo');b.disabled=true;$('dErr').textContent='';
+  const {data,error}=await sb.rpc('tma_admin_delete',{email,with_team:!!(ck&&ck.checked)});
+  if(error){b.disabled=false;$('dErr').textContent=/function|schema cache|not find/i.test(error.message)?'شغّل ملف supabase-setup.sql الجديد في Supabase الأول.':error.message;return}
+  close();toast(data&&data.teams?'🗑 الحساب والفريق اتمسحوا':'🗑 الحساب اتمسح');load(true)};
+ setTimeout(()=>$('dNo').focus(),30)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.querySelector('.mdl');if(m)m.remove()}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.tab){TAB=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));render()}
  else if(b.dataset.open){const id=b.dataset.open;OPEN.has(id)?OPEN.delete(id):OPEN.add(id);render()}
  else if(b.dataset.block)block(b.dataset.block,b.dataset.kind);
- else if(b.dataset.unblock)unblock(b.dataset.unblock)});
+ else if(b.dataset.unblock)unblock(b.dataset.unblock);
+ else if(b.dataset.del)delAccount(b.dataset.del)});
 $('q').addEventListener('input',render);
 $('bRef').onclick=()=>load();
 const out=async()=>{clearInterval(timer);await sb.auth.signOut();location.reload()};

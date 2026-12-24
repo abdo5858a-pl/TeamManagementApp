@@ -1755,11 +1755,11 @@ function btnText(){return T_(RECOVERY?'Save new password':NEWMODE?'Create accoun
 function busy(b,t){const btn=$c('lkB');btn.disabled=b;btn.textContent=b?T_(t||'Signing in…'):btnText()}
 async function q(p){const r=await p;if(r.error)throw r.error;return r.data}
 /* ---------- sign-in log and owner blocking ---------- */
-const BLOCKED='This account has been blocked. Contact the app owner.';
+const BLOCKED='This account has been blocked. Contact the app owner.',GONE='This account was deleted. Contact the app owner.';
 async function hello(){try{const r=await C.sb.rpc('tma_hello',{ua:String(navigator.userAgent||'').slice(0,300)});return r.error?null:r.data}catch(e){return null}}
-async function blockedOut(){try{await C.sb.auth.signOut()}catch(e){}try{sessionStorage.setItem(KEY+'-blockmsg','1')}catch(e){}window.__noLeave=1;location.reload()}
+async function blockedOut(k){try{await C.sb.auth.signOut()}catch(e){}try{sessionStorage.setItem(KEY+'-blockmsg',k==='deleted'?'2':'1')}catch(e){}window.__noLeave=1;location.reload()}
 let lastHello=0;
-async function heartbeat(){if(Date.now()-lastHello<60000)return;lastHello=Date.now();const h=await hello();if(h&&h.blocked)blockedOut()}
+async function heartbeat(){if(Date.now()-lastHello<60000)return;lastHello=Date.now();const h=await hello();if(h&&h.blocked)blockedOut(h.kind)}
 
 /* ---------- login screen ---------- */
 function showLogin(){$c('lk').hidden=false;$c('lkBox').hidden=false;$c('lkImp').hidden=true;
@@ -1773,7 +1773,7 @@ function showLogin(){$c('lk').hidden=false;$c('lkBox').hidden=false;$c('lkImp').
  $c('lkN').textContent=T_(nm?'Create your manager account. You then make your team and add your employees, each with their own email and password.':'Sign in with your email. Your team’s data is kept online, so changes show up for everyone right away.');
  if(!nm&&!rc){const last=localStorage.getItem(LU)||'';if(last&&!$c('lkE').value)$c('lkE').value=last}
  let lm='';try{lm=sessionStorage.getItem(KEY+'-lockmsg')||'';sessionStorage.removeItem(KEY+'-lockmsg')}catch(e){}if(lm){const x=$c('lkX');x.textContent=T_('Locked after '+lm+' minutes without use. Sign in again.');x.style.color='var(--grn)'}
- let bm='';try{bm=sessionStorage.getItem(KEY+'-blockmsg')||'';sessionStorage.removeItem(KEY+'-blockmsg')}catch(e){}if(bm)msg(BLOCKED);
+ let bm='';try{bm=sessionStorage.getItem(KEY+'-blockmsg')||'';sessionStorage.removeItem(KEY+'-blockmsg')}catch(e){}if(bm)msg(bm==='2'?GONE:BLOCKED);
  setTimeout(()=>($c('lkE').value||rc?$c('lkW'):$c('lkE')).focus(),50)}
 
 /* ---------- data parts ---------- */
@@ -1804,7 +1804,7 @@ async function boot(session){
  C.email=(session.user.email||'').toLowerCase();busy(true,'Loading…');
  try{
   const h=await hello();lastHello=Date.now();
-  if(h&&h.blocked){try{await C.sb.auth.signOut()}catch(e){}busy(false);showLogin();msg(BLOCKED);return}
+  if(h&&h.blocked){try{await C.sb.auth.signOut()}catch(e){}busy(false);showLogin();msg(h.kind==='deleted'?GONE:BLOCKED);return}
   const mine=await q(C.sb.from('tma_members').select('team_id,emp_id,role').eq('email',C.email));
   if(!mine.length){busy(false);return noTeam()}
   const pick=mine.find(m=>m.role==='mgr')||mine[0];
@@ -2190,7 +2190,7 @@ window.__ARP=[
 </script>
 <script>
 /* Arabic strings for the sign-in log and blocking */
-Object.assign(window.__AR=window.__AR||{},{"This account has been blocked. Contact the app owner.":"الحساب ده اتقفل. كلّم صاحب البرنامج."});
+Object.assign(window.__AR=window.__AR||{},{"This account has been blocked. Contact the app owner.":"الحساب ده اتقفل. كلّم صاحب البرنامج.","This account was deleted. Contact the app owner.":"الحساب ده اتمسح. كلّم صاحب البرنامج."});
 </script>
 <script>
 /* Arabic strings: notifications while the app is closed */
